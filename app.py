@@ -426,11 +426,11 @@ def wx_authorized(openid: str, row: sqlite3.Row) -> bool:
     status = str(m["auth_status"] or "inherit") if m else "inherit"
     if status in ("denied", "pending"):
         return False
-    if status == "approved":
-        return True
     da = str(row["default_auth"] or "pending")
     if da == "denied":
         return False
+    if status == "approved":
+        return True
     return da == "approved"
 
 
