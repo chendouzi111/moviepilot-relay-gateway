@@ -16,10 +16,10 @@
 | POST | `/api/relay/auth/wx` | `{code}` → 使用 `wx.login` code 登录，返回 `{token, sites[]}`（Hub 模式经 Hub 换 uid） |
 | GET | `/api/relay/sites` | 当前用户绑定的站点与设备 |
 | GET | `/api/relay/wx/config` | 站点凭据：返回微信推送是否就绪（不返回密钥） |
-| POST | `/api/relay/wx/bind` | 站点凭据 + `{code}`：绑微信 openid（AppID/AppSecret 只存在网关） |
+| POST | `/api/relay/wx/bind` | 站点凭据 + `{code}`：经 Hub 换 uid 并绑定（AppID/AppSecret 只在 Hub） |
 | GET | `/api/relay/wx/quota` | 查询订阅消息额度 |
 | POST | `/api/relay/wx/quota` | 上报/增加订阅授权额度（上限 200） |
-| POST | `/api/relay/wx/subscribe/send` | 站点凭据 + `{openid, data}`：发送订阅消息（Hub 模式由 Hub 发送） |
+| POST | `/api/relay/wx/subscribe/send` | 站点凭据 + `{openid, data}`：发送订阅消息（统一由 Hub 发送） |
 | POST | `/api/relay/site/pair/create` | 插件后端创建一次性配对（`X-Site-Id` + `X-Site-Secret`）→ token + QR SVG data URI |
 | POST | `/api/relay/pair/info` | 小程序会话 + `{token}` → 站点名称/公钥/指纹/有效期 |
 | POST | `/api/relay/pair/complete` | 小程序会话 + `{token, device_id, device_pubkey}` → 绑定 openid↔site↔device 并通知连接器 |
@@ -40,8 +40,8 @@
 | GET | `/api/admin/me` | 当前管理员与 CSRF |
 | PUT | `/api/admin/account` | 修改账号/密码（需当前密码） |
 | GET | `/api/admin/overview` | 站点/成员/在线连接/配置概览 |
-| PUT | `/api/admin/settings` | 更新小程序默认配置（AppSecret 不回显，留空不改） |
-| PUT | `/api/admin/hub` | 更新 Hub 配置（地址/ID/Secret/启用） |
+| PUT | `/api/admin/settings` | 更新 Gateway 公开地址、新站点默认授权（不再接受小程序配置） |
+| PUT | `/api/admin/hub` | 更新 Hub 配置（地址/ID/Secret；必选，无启用开关） |
 | PUT | `/api/admin/sites/{site_id}` | 更新站点默认授权、启用状态、绑定上限 |
 | PUT | `/api/admin/sites/{site_id}/members/{openid}` | 更新成员授权状态/昵称 |
 
@@ -59,10 +59,10 @@
 
 - `RELAY_DB`、`RELAY_MASTER_KEY_FILE` / `RELAY_MASTER_KEY`
 - `RELAY_PUBLIC_BASE_URL`
-- `RELAY_WX_APPID` / `RELAY_WX_SECRET` / `RELAY_WX_TEMPLATE_ID` / `RELAY_WX_STATE` / `RELAY_WX_MOCK`
+- 小程序 AppID/AppSecret/模板 ID 不在 Gateway 配置；只在 Hub 管理页配置。`RELAY_WX_MOCK` 仅本地测试使用。
 - `RELAY_ADMIN_USERNAME` / `RELAY_ADMIN_PASSWORD` / `RELAY_COOKIE_SECURE`
 - `RELAY_NEW_SITE_AUTH_DEFAULT`、`RELAY_SESSION_TTL`、`RELAY_PAIR_TTL`、`RELAY_REQ_TIMEOUT`
-- `RELAY_HUB_ENABLED` / `RELAY_HUB_URL` / `RELAY_HUB_GATEWAY_ID` / `RELAY_HUB_GATEWAY_SECRET`
+- `RELAY_HUB_URL` / `RELAY_HUB_GATEWAY_ID` / `RELAY_HUB_GATEWAY_SECRET`（必选；管理页保存值优先）
 - `RELAY_HOST` / `RELAY_PORT`（本地 run.sh）、`RELAY_BIND` / `RELAY_DATA_DIR`（Compose）
 
 ## 示例

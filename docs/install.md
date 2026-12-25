@@ -6,7 +6,7 @@
 
 - Linux 主机（Docker 方式需 Docker Engine + Compose v2；本地方式需 systemd 与 Python 3.8+（建议 3.11；部分系统需安装 python3-venv））。
 - 一个可公网访问的 HTTPS 域名（如 `relay.example.com`）与反向代理（Nginx/Caddy）。
-- 小程序 AppID/AppSecret、订阅消息模板 ID（独立模式需要；Hub 模式由 Hub 统一提供）。
+- 中心服务 Hub（必须）：Hub 地址、Gateway ID、Gateway Secret；小程序 AppID/AppSecret/订阅消息模板 ID 在 Hub 管理页配置，网关不需要也不允许填这些信息。
 - 建议只让 Gateway 监听 `127.0.0.1`，公网入口由 Nginx 提供 HTTPS。
 
 ## 2. 方式一：Docker Compose（推荐）
@@ -15,7 +15,8 @@
 git clone https://github.com/chendouzi111/moviepilot-relay-gateway.git
 cd moviepilot-relay-gateway
 cp .env.example .env
-# 编辑 .env：至少设置 RELAY_PUBLIC_BASE_URL、RELAY_WX_APPID、RELAY_WX_SECRET、RELAY_WX_TEMPLATE_ID
+# 编辑 .env：至少设置 RELAY_PUBLIC_BASE_URL、RELAY_HUB_URL、RELAY_HUB_GATEWAY_ID、RELAY_HUB_GATEWAY_SECRET
+# 小程序 AppID/AppSecret/模板 ID 只在 Hub 配置
 docker compose up -d --build
 docker compose ps
 curl http://127.0.0.1:18787/api/relay/healthz
@@ -98,7 +99,7 @@ sudo INSTALL_DIR=/opt/moviepilot-relay-gateway-test \
 # 只安装不启动：追加 --no-start
 ```
 
-安装后编辑 `/etc/moviepilot-relay-gateway/relay-gateway.env`（`RELAY_PUBLIC_BASE_URL`、微信配置等），再重启：
+安装后编辑 `/etc/moviepilot-relay-gateway/relay-gateway.env`（`RELAY_PUBLIC_BASE_URL`、Hub 地址/Gateway ID/Secret 等），再重启：
 
 ```bash
 sudo scripts/daemon.sh restart
@@ -124,9 +125,9 @@ RELAY_MASTER_KEY_FILE=/var/lib/moviepilot-relay-gateway/master.key
 RELAY_HOST=127.0.0.1
 RELAY_PORT=18787
 RELAY_PUBLIC_BASE_URL=https://relay.example.com
-RELAY_WX_APPID=
-RELAY_WX_SECRET=
-RELAY_WX_TEMPLATE_ID=
+RELAY_HUB_URL=https://relay.example.com/hub
+RELAY_HUB_GATEWAY_ID=
+RELAY_HUB_GATEWAY_SECRET=
 ```
 
 ### 3.3 卸载
@@ -149,7 +150,7 @@ sudo INSTALL_DIR=... CONFIG_DIR=... DATA_DIR=... SERVICE_NAME=... RUN_USER=... s
 
 1. 启动后打开 `https://relay.example.com/admin`（本地调试可直接 `http://127.0.0.1:18787/admin`，此时可在 env 设置 `RELAY_COOKIE_SECURE=0`）。
 2. 首次显示 setup：创建管理员账号密码（scrypt 哈希存 SQLite）；之后用登录页登录。
-3. 管理页可设置默认小程序配置（AppID/AppSecret/模板 ID/公开地址；AppSecret 不回显，留空不改）、查看站点授权与成员、配置 Hub、审计日志。
+3. 管理页只配置 **Hub 地址 / Gateway ID / Gateway Secret（必须）**、Gateway 公开地址、站点授权与成员、审计日志；不再提供任何小程序 AppID/AppSecret/模板 ID 填写项。
 4. 在插件侧（`AgentTrustRelayStd` 或 `AgentTrustRelay`）填写 `gateway_url=https://relay.example.com`（或开启互联网关版内嵌网关，不必用外部 Gateway）。
 
 ## 5. 升级
@@ -164,7 +165,7 @@ sudo INSTALL_DIR=... CONFIG_DIR=... DATA_DIR=... SERVICE_NAME=... RUN_USER=... s
 | 容器/服务启动失败 | `docker compose logs relay-gateway` 或 `journalctl -u moviepilot-relay-gateway -n 100`；检查端口是否被占用 |
 | 访问 `/admin` 报错 | 反向代理 HTTPS/Cookie；本地 HTTP 调试把 `RELAY_COOKIE_SECURE=0` |
 | 插件连接不上 | 检查 Gateway HTTPS 可达性、WebSocket `/api/relay/connector/ws` 反代 Upgrade、`/api/relay/healthz` |
-| 推送失败 | 检查 AppID/AppSecret/模板 ID、用户订阅授权与额度；Hub 模式下检查 Hub 配置 |
+| 推送失败 | 检查 Hub 地址/Gateway ID/Secret、Hub 中的小程序 AppID/AppSecret/模板 ID、用户订阅授权与额度 |
 | 本地安装提示 systemd 不可用 | 本地方式要求 systemd；可用 Docker 方式（或手动 `scripts/run.sh` 前台运行） |
 | 清理后还有数据 | 默认卸载保留配置/数据；使用 `--purge` 并确认数据目录 |
 

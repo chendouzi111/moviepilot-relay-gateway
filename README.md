@@ -1,16 +1,16 @@
 # MoviePilot Relay Gateway · 微信互联网关服务
 
-<p align="center">独立部署的共享中转网关：为「MP小程序公共版」与 MoviePilot「微信互联标准版 / 微信互联网关版」插件提供端到端加密盲中转、扫码配对、登录换 uid、订阅消息推送与可选中心 Hub 接入。</p>
+<p align="center">独立部署的共享中转网关：为「MP小程序公共版」与 MoviePilot「微信互联标准版 / 微信互联网关版」插件提供端到端加密盲中转、扫码配对、登录换 uid、订阅消息推送；小程序信息统一由中心服务 Hub（必须）管理。</p>
 
 ## 功能
 
 - **端到端加密盲中转**：小程序请求经 X25519 + XSalsa20-Poly1305 加密；Gateway 只转发密文，看不到 MoviePilot 密码、JWT、聊天与通知明文。
 - **NAS 主动出站**：插件连接器主动 WSS 连接 Gateway，家庭 NAS 无需公网 IP / 端口映射。
 - **扫码配对**：一次性二维码（120 秒有效）+ 随机安全码，小程序与插件核对后绑定 `openid ↔ site ↔ device`。
-- **小程序能力**：`wx.login` 登录换 uid、站点列表、订阅消息额度/推送；可选中心 Hub 模式。
-- **管理页**：`/admin` 独立登录页（首次 setup 创建管理员，scrypt 哈希存 SQLite，Cookie + CSRF + 登录失败锁定）；站点授权、成员授权、AppSecret 覆盖（不回显）、Hub 配置、审计日志。
+- **小程序能力**：`wx.login` 登录换 uid、站点列表、订阅消息额度/推送；登录、配额与推送全部经中心服务 Hub（必须配置）。
+- **管理页**：`/admin` 独立登录页（首次 setup 创建管理员，scrypt 哈希存 SQLite，Cookie + CSRF + 登录失败锁定）；只配置 Hub 地址/ID/Secret、Gateway 公开地址、站点授权、成员、审计日志；**不再配置任何小程序 AppID/AppSecret/模板 ID**。
 - **两套部署**：Docker Compose（推荐）与本地系统安装（venv + systemd 守护脚本）。
-- 不保存小程序 AppSecret 明文；`RELAY_MASTER_KEY` / `master.key` 用于加密需要保存的敏感配置。
+- 不保存小程序 AppID/AppSecret/模板 ID（这些只在 Hub）；`RELAY_MASTER_KEY` / `master.key` 仅用于加密 Hub Gateway Secret 等配置。
 
 当前 Gateway 版本见 `docs/versions.md`（独立服务版本，与配套插件版本分开）。
 
@@ -23,7 +23,8 @@ git clone https://github.com/chendouzi111/moviepilot-relay-gateway.git
 cd moviepilot-relay-gateway
 
 cp .env.example .env
-# 编辑 .env：至少修改 RELAY_PUBLIC_BASE_URL、RELAY_WX_APPID/SECRET/TEMPLATE_ID；
+# 编辑 .env：至少修改 RELAY_PUBLIC_BASE_URL、RELAY_HUB_URL、RELAY_HUB_GATEWAY_ID、RELAY_HUB_GATEWAY_SECRET；
+# 小程序 AppID/AppSecret/订阅消息模板 ID 只在 Hub 管理页配置；
 # 真实密钥只填写在服务器的 .env，不要提交到 Git。
 # 默认仅监听 127.0.0.1:18787；可通过 RELAY_BIND/RELAY_PORT 修改。
 
@@ -99,16 +100,15 @@ SERVICE_NAME=moviepilot-relay-gateway-test scripts/daemon.sh status
 | 配置项 | 说明 |
 | --- | --- |
 | `RELAY_PUBLIC_BASE_URL` | 对外 HTTPS 地址（写入绑定二维码内容），如 `https://relay.example.com` |
-| `RELAY_WX_APPID` / `RELAY_WX_SECRET` | 小程序 AppID/AppSecret；只保存在 Gateway（Hub 模式下可不填，由 Hub 提供） |
-| `RELAY_WX_TEMPLATE_ID` / `RELAY_WX_STATE` | 订阅消息模板 ID 与跳转版本（`developer`/`trial`/`formal`） |
+| `RELAY_HUB_URL` / `RELAY_HUB_GATEWAY_ID` / `RELAY_HUB_GATEWAY_SECRET` | **必选**：中心服务 Hub 地址、Gateway ID、Gateway Secret；小程序 AppID/AppSecret/模板 ID 只在 Hub 配置 |
 | `RELAY_DB` | SQLite 数据库路径（Docker 固定 `/data/relay.db`） |
 | `RELAY_MASTER_KEY_FILE` / `RELAY_MASTER_KEY` | 敏感配置加密主密钥文件/值；不填时自动生成文件 |
 | `RELAY_ADMIN_USERNAME` / `RELAY_ADMIN_PASSWORD` | 管理页初始账号；首次访问 `/admin` 会引导 setup，密码哈希存库 |
 | `RELAY_COOKIE_SECURE` | `1` 仅 HTTPS 下发送 Cookie；本地 HTTP 调试可设 `0` |
 | `RELAY_NEW_SITE_AUTH_DEFAULT` | 新绑定站点默认授权策略：`pending` / `approved` / `denied` |
 | `RELAY_SESSION_TTL` / `RELAY_PAIR_TTL` / `RELAY_REQ_TIMEOUT` | 会话有效期、配对码有效期（默认 120 秒）、转发超时（默认 90 秒） |
-| `RELAY_HUB_ENABLED` / `RELAY_HUB_URL` / `RELAY_HUB_GATEWAY_ID` / `RELAY_HUB_GATEWAY_SECRET` | 可选中心 Hub 模式；`RELAY_HUB_ENABLED=1` 时启用 |
-| `RELAY_WX_MOCK=1` | 仅本地测试：模拟 `jscode2session`，不要用于生产 |
+| `RELAY_HUB_URL` / `RELAY_HUB_GATEWAY_ID` / `RELAY_HUB_GATEWAY_SECRET` | **必选**：Hub 是必须的，不存在关闭 Hub 的独立模式；环境变量仅作为管理页未保存时的部署默认值 |
+| `RELAY_WX_MOCK=1` | 仅本地 mock 测试使用，不要用于生产 |
 | `RELAY_HOST` / `RELAY_PORT` | 本地 `run.sh` 监听地址/端口（默认 `127.0.0.1:18787`） |
 
 `RELAY_PORT` 同时用于 Docker Compose 的宿主端口映射（默认 `127.0.0.1:18787:8787`）。`RELAY_BIND` / `RELAY_DATA_DIR` / `RELAY_CONTAINER_NAME` / `RELAY_IMAGE_TAG` 仅 Compose 使用。
@@ -118,8 +118,8 @@ SERVICE_NAME=moviepilot-relay-gateway-test scripts/daemon.sh status
 1. 部署 Gateway 并通过 HTTPS 暴露（Nginx/Caddy + 证书；参考 `nginx-relay.conf`）。
 2. 在「微信互联标准版（AgentTrustRelayStd）」或「微信互联网关版（AgentTrustRelay）」插件的 `gateway_url` 中填 Gateway 域名（互联网关版开启内嵌网关时不需要外部 Gateway）。
 3. 打开插件页绑定二维码，用「MP小程序公共版」扫码、核对安全码并绑定。
-4. 打开 `https://<gateway>/admin` 完成管理员 setup，检查站点授权与默认小程序配置。
-5. 小程序登录与推送：Gateway 持有 AppID/AppSecret（独立模式）；启用 Hub 时由 Hub 统一处理登录换 uid 与订阅消息推送。
+4. 打开 `https://<gateway>/admin` 完成管理员 setup，填写 **Hub 地址、Gateway ID、Gateway Secret**（必填），检查站点授权。
+5. 小程序 AppID/AppSecret/订阅消息模板 ID 只在 Hub 管理页配置；登录换 uid、订阅配额与消息推送全部由 Hub 统一处理，网关不保存这些信息。
 
 ## 接口与架构
 

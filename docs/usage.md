@@ -26,8 +26,8 @@ https://relay.example.com/admin
 
 - **概览**：在线站点（连接器 WebSocket 数）、站点/成员/设备数、会话与推送概况。
 - **站点授权**：站点名称（插件上报，只读）、默认授权策略（pending/approved/denied）、站点启用状态、每站点绑定上限、成员列表（openid、用户授权 inherit/approved/denied、设备数）。
-- **小程序配置**：全局默认 AppID/AppSecret/模板 ID/公开地址；覆盖值优先于环境变量；AppSecret 不回显，留空表示不修改；清空覆盖并保存恢复环境变量默认。
-- **Hub**：启用/关闭中心 Hub、填写 Hub 地址/Gateway ID/Gateway Secret；Hub 模式由 Hub 统一处理登录换 uid、配额与订阅消息推送。
+- **中心服务 Hub（必须）**：填写 Hub 地址、Gateway ID、Gateway Secret；登录换 uid、订阅配额与消息推送全部经 Hub。
+- **Gateway 公开地址与站点授权**：配置绑定二维码公开地址、新站点默认授权与成员授权；不再提供小程序 AppID/AppSecret/模板 ID 配置。
 - **审计**：管理操作记录（脱敏，不记录密钥）。
 
 ## 4. 与 MoviePilot 插件配合
@@ -38,13 +38,13 @@ https://relay.example.com/admin
 2. 插件页连接成功后显示绑定二维码与随机安全码（120 秒有效）。
 3. 打开「MP小程序公共版」→ 绑定 NAS → 扫码 → 核对安全码 → 确认绑定。
 4. 选择站点 → 使用 MoviePilot 账号登录；小程序请求经 Gateway 端到端加密转发到 NAS 插件连接器。
-5. 需要多网关共享同一小程序时，在管理页配置 Hub；否则保持独立模式即可（Gateway 自己保存 AppID/AppSecret）。
+5. **Hub 是必选的**：所有网关都必须配置 Hub 地址、Gateway ID、Gateway Secret；不存在“独立模式”或“可选 Hub”。小程序 AppID/AppSecret/订阅消息模板 ID 只在 Hub 管理页配置。
 
 ## 5. 订阅消息
 
 - 小程序内授权订阅消息，每次允许 +1，额度上限 200；插件/Gateway 记录额度。
-- Gateway 使用模板 ID 与 AppSecret 换取 access_token 并发送；令牌过期自动刷新重试。
-- 推送失败常见：额度为 0（43101）、模板/AppID 配置错误、用户未授权。
+- Hub 使用自己的模板 ID 与 AppSecret 换取 access_token 并发送；令牌过期自动刷新重试；Gateway 不持有 AppSecret。
+- 推送失败常见：额度为 0（43101）、Hub 中模板/AppID 配置错误、用户未授权。
 
 ## 6. 日常运维
 
@@ -57,6 +57,6 @@ https://relay.example.com/admin
 
 - 插件页不显示二维码：确认插件连接器已连接（`/api/relay/healthz` 的在线站点数 ≥1），且 `gateway_url` 为正确 HTTPS 域名。
 - 502/504：检查 Nginx WebSocket Upgrade 与超时配置，以及 Gateway 是否在运行。
-- 401/403：检查小程序 AppID/AppSecret 是否与管理页/环境变量一致；Hub 模式下检查 Gateway Secret。
+- 401/403：检查 Hub 地址、Gateway ID、Gateway Secret 是否与 Hub 管理页创建的一致；小程序 AppID/AppSecret/模板在 Hub 管理页检查。
 - 登录 `/admin` 失败：确认 HTTPS 下 Cookie Secure；查日志；等待 IP 锁定解除。
 - 本地安装的 `run.sh` 报配置/端口错误：检查 `/etc/moviepilot-relay-gateway/relay-gateway.env` 的 `RELAY_HOST`/`RELAY_PORT`。

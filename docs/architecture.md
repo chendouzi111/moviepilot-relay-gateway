@@ -23,7 +23,7 @@
 
 - 小程序不直接连 NAS；NAS 插件连接器主动出站 WSS 到 Gateway，家庭网络无需公网 IP/端口映射。
 - Gateway 只做密文盲转发与小程序/网关元数据管理；看不到账号密码/JWT/聊天/通知明文。
-- 独立模式：Gateway 持有小程序 AppID/AppSecret/订阅消息模板；Hub 模式：Gateway 通过 Gateway Secret 调中心 Hub 完成 code→uid 与推送。
+- **Hub 是必须的**：Gateway 不保存小程序 AppID/AppSecret/订阅消息模板，只保存 Hub 地址、Gateway ID、Gateway Secret；登录换 uid、订阅配额与推送全部经中心 Hub 完成。
 
 ## 进程/模块结构
 
@@ -64,5 +64,5 @@ docs/                  安装/使用/接口/架构/版本文档
 
 - 管理页：scrypt 密码哈希、HttpOnly+Secure+SameSite=Strict Cookie、CSRF、IP 失败锁定。
 - 小程序/插件：端到端加密信封；Gateway 仅转发密文。
-- AppSecret：管理页不回显；审计不记录密钥；仓库 `.env.example` 仅占位符。
+- 小程序 AppSecret 只在 Hub 加密保存；网关和插件都不保存；审计不记录密钥；仓库 `.env.example` 仅占位符。
 - 网络：默认仅 loopback 监听；对外由 Nginx HTTPS 反代，WebSocket 与 RPC 流式需按 `docs/install.md` 配置。

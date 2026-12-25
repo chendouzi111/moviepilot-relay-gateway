@@ -2,6 +2,13 @@
 
 本仓库为独立网关服务；版本号独立于 `AgentTrustRelayStd` / `AgentTrustRelay` 插件版本。
 
+## v1.0.2（Hub 必选，管理页收口）
+
+- **Hub 是必须的中心服务**，不存在“可选 Hub”或独立模式；管理页只配置 Hub 地址/Gateway ID/Gateway Secret（保存到 DB，环境变量仅作默认值）、Gateway 公开地址与站点授权。
+- 管理页移除默认小程序配置（AppID/AppSecret/模板 ID）；小程序 AppID/AppSecret/模板 ID 只在 Hub 管理页配置。
+- 网关不再读取 RELAY_WX_APPID/RELAY_WX_SECRET/RELAY_WX_TEMPLATE_ID/RELAY_WX_STATE；`.env.example` 与安装脚本只保留 Hub 配置项。
+- 小程序公共版网关管理页同步改为配置 Hub，并更新所有介绍/安装/使用/架构文档。
+
 ## v1.0.1（安全修复）
 
 - 管理页登录锁定改为按真实客户端 IP 独立计数：优先 `X-Real-IP`，其次 `X-Forwarded-For` 最后一跳，避免反向代理后所有用户共用 `127.0.0.1` 被误锁，同时防止客户端伪造 XFF 首跳绕过限流。
