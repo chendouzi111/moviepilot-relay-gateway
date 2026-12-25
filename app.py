@@ -532,7 +532,7 @@ async def auth_wx(payload: Dict[str, Any]):
     )
     visible = [r for r in rows if wx_authorized(openid, r)]
     if rows and not visible:
-        raise HTTPException(status_code=403, detail="请先在网关管理页配置 Hub 地址、Gateway ID、Gateway Secret")
+        raise HTTPException(status_code=403, detail="账号待网关管理员授权或已被禁止，请联系网关管理员在网关管理页处理")
     sites = [
         {
             "site_id": r["site_id"],
@@ -974,6 +974,10 @@ async def pair_complete(payload: Dict[str, Any], authorization: Optional[str] = 
         db.execute("UPDATE pair_tokens SET used=1 WHERE token_hash=?", (sha256_hex(token),))
         db.execute("UPDATE sites SET bind_code=? WHERE site_id=?", (confirm_code_of(token, site_id), site_id))
     site = db_row("SELECT * FROM sites WHERE site_id=?", (site_id,))
+    member_row = db_row("SELECT auth_status FROM memberships WHERE openid=? AND site_id=?", (openid, site_id))
+    m_final = str(member_row["auth_status"] or "inherit") if member_row else "inherit"
+    da = str(site["default_auth"] or "pending")
+    pending_auth = bool(str(site["default_auth"] or "pending") != "approved" and m_final != "approved")
     return {
         "success": True,
         "data": {
@@ -983,6 +987,7 @@ async def pair_complete(payload: Dict[str, Any], authorization: Optional[str] = 
             "fingerprint": site["fingerprint"],
             "bind_code": site["bind_code"] if "bind_code" in site.keys() else "",
             "device_id": device_id,
+            "pending_auth": pending_auth,
         },
     }
 
