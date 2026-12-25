@@ -1,0 +1,18 @@
+# 版本说明（MoviePilot Relay Gateway）
+
+本仓库为独立网关服务；版本号独立于 `AgentTrustRelayStd` / `AgentTrustRelay` 插件版本。
+
+## v1.0.0（初始独立仓库版本）
+
+- 独立仓库提供完整 Relay Gateway：端到端加密盲中转、扫码配对、小程序登录换 uid、订阅消息推送、站点/成员管理、Hub 客户端、管理页（Cookie+CSRF/scrypt/IP 锁定）。
+- 提供两套部署方式：
+  - Docker Compose（推荐）：`Dockerfile` + `docker-compose.yml` + `.env.example`；
+  - 本地安装：`scripts/install.sh`（venv + systemd）、`scripts/uninstall.sh`、`scripts/run.sh`、`scripts/daemon.sh`、`scripts/relay-gateway.service.in`。
+- 提供 Nginx WebSocket/流式反代示例、安装/使用/接口/架构文档。
+
+## 与插件仓库的关系
+
+- 小程序公共版链路：`MP小程序公共版` → 本 Gateway → 插件连接器 → MoviePilot。
+- `AgentTrustRelayStd`（微信互联标准版）：连接外部 Gateway（本仓库）。
+- `AgentTrustRelay`（微信互联网关版）：插件内置同一 Gateway 能力；也可关闭内嵌网关后连接本仓库。
+- 插件内置独立签到核心不依赖本服务；本服务不负责站点签到。

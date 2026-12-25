@@ -1,0 +1,26 @@
+[Unit]
+Description=MoviePilot Relay Gateway (@SERVICE_NAME@)
+Documentation=https://github.com/chendouzi111/moviepilot-relay-gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@RUN_USER@
+Group=@RUN_GROUP@
+WorkingDirectory=@INSTALL_DIR@
+EnvironmentFile=@CONFIG_DIR@/relay-gateway.env
+Environment=RELAY_ENV_FILE=@CONFIG_DIR@/relay-gateway.env
+ExecStart=@INSTALL_DIR@/scripts/run.sh
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=@DATA_DIR@
+
+[Install]
+WantedBy=multi-user.target

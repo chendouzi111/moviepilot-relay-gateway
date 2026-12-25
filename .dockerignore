@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env
+data/
+docs/
+scripts/
+*.db
+*.db-shm
+*.db-wal
+master.key
+__pycache__/
+*.pyc
+*.log
+README.md
+LICENSE
+nginx-relay.conf
+docker-compose.yml

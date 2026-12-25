@@ -1,0 +1,28 @@
+services:
+  relay-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: moviepilot-relay-gateway:${RELAY_IMAGE_TAG:-latest}
+    container_name: ${RELAY_CONTAINER_NAME:-moviepilot-relay-gateway}
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - "${RELAY_BIND:-127.0.0.1}:${RELAY_PORT:-18787}:8787"
+    env_file:
+      - .env
+    environment:
+      RELAY_DB: /data/relay.db
+      RELAY_MASTER_KEY_FILE: /data/master.key
+    volumes:
+      - ${RELAY_DATA_DIR:-./data}:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/relay/healthz', timeout=3).read()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
