@@ -2,6 +2,10 @@
 
 本仓库为独立网关服务；版本号独立于 `AgentTrustRelayStd` / `AgentTrustRelay` 插件版本。
 
+## v1.0.3
+
+- 修复读取 Hub Secret 时 `setting_get` 已解密又被 `dec_secret` 二次解密，导致管理页保存 Hub 后仍显示未就绪。
+
 ## v1.0.2（Hub 必选，管理页收口）
 
 - **Hub 是必须的中心服务**，不存在“可选 Hub”或独立模式；管理页只配置 Hub 地址/Gateway ID/Gateway Secret（保存到 DB，环境变量仅作默认值）、Gateway 公开地址与站点授权。

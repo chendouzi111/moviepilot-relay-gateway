@@ -348,7 +348,7 @@ def hub_config() -> Dict[str, Any]:
         "enabled": True,
         "url": (setting_get("hub_url", "").strip() or HUB_URL_ENV).rstrip("/"),
         "gateway_id": setting_get("hub_gateway_id", "").strip() or HUB_GATEWAY_ID_ENV,
-        "secret": dec_secret(setting_get("hub_gateway_secret_enc", "")).strip() or HUB_GATEWAY_SECRET_ENV,
+        "secret": setting_get("hub_gateway_secret_enc", "").strip() or HUB_GATEWAY_SECRET_ENV,
     }
 
 
