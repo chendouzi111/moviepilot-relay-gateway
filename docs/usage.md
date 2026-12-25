@@ -27,7 +27,7 @@ https://relay.example.com/admin
 - **概览**：在线站点（连接器 WebSocket 数）、站点/成员/设备数、会话与推送概况。
 - **站点授权**：站点名称（插件上报，只读）、默认授权策略（pending/approved/denied）、站点启用状态、每站点绑定上限、成员列表（openid、用户授权 inherit/approved/denied、设备数）。
 - **中心服务 Hub（必须）**：填写 Hub 地址、Gateway ID、Gateway Secret；登录换 uid、订阅配额与消息推送全部经 Hub。
-- **Gateway 公开地址与站点授权**：配置绑定二维码公开地址、新站点默认授权与成员授权；不再提供小程序 AppID/AppSecret/模板 ID 配置。
+- **站点与用户授权**：配置新接入站点默认授权、站点可绑定数、新用户默认授权（手动授权/自动授权/禁止访问）与每个已绑定用户的授权；网关公开地址自动使用当前访问入口，无需填写；不再提供小程序 AppID/AppSecret/模板 ID 配置。
 - **审计**：管理操作记录（脱敏，不记录密钥）。
 
 ## 4. 与 MoviePilot 插件配合

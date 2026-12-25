@@ -8,7 +8,7 @@
 - **NAS 主动出站**：插件连接器主动 WSS 连接 Gateway，家庭 NAS 无需公网 IP / 端口映射。
 - **扫码配对**：一次性二维码（120 秒有效）+ 随机安全码，小程序与插件核对后绑定 `openid ↔ site ↔ device`。
 - **小程序能力**：`wx.login` 登录换 uid、站点列表、订阅消息额度/推送；登录、配额与推送全部经中心服务 Hub（必须配置）。
-- **管理页**：`/admin` 独立登录页（首次 setup 创建管理员，scrypt 哈希存 SQLite，Cookie + CSRF + 登录失败锁定）；只配置 Hub 地址/ID/Secret、Gateway 公开地址、站点授权、成员、审计日志；**不再配置任何小程序 AppID/AppSecret/模板 ID**。
+- **管理页**：`/admin` 独立登录页（首次 setup 创建管理员，scrypt 哈希存 SQLite，Cookie + CSRF + 登录失败锁定）；只配置 Hub 地址/ID/Secret、站点与用户授权、审计日志（网关公开地址按当前访问入口自动识别，无需填写）；**不再配置任何小程序 AppID/AppSecret/模板 ID**。
 - **两套部署**：Docker Compose（推荐）与本地系统安装（venv + systemd 守护脚本）。
 - 不保存小程序 AppID/AppSecret/模板 ID（这些只在 Hub）；`RELAY_MASTER_KEY` / `master.key` 仅用于加密 Hub Gateway Secret 等配置。
 

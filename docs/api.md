@@ -40,7 +40,7 @@
 | GET | `/api/admin/me` | 当前管理员与 CSRF |
 | PUT | `/api/admin/account` | 修改账号/密码（需当前密码） |
 | GET | `/api/admin/overview` | 站点/成员/在线连接/配置概览 |
-| PUT | `/api/admin/settings` | 更新 Gateway 公开地址、新站点默认授权（不再接受小程序配置） |
+| PUT | `/api/admin/settings` | 更新新站点默认授权（公开地址自动识别；不再接受小程序配置） |
 | PUT | `/api/admin/hub` | 更新 Hub 配置（地址/ID/Secret；必选，无启用开关） |
 | PUT | `/api/admin/sites/{site_id}` | 更新站点默认授权、启用状态、绑定上限 |
 | PUT | `/api/admin/sites/{site_id}/members/{openid}` | 更新成员授权状态/昵称 |

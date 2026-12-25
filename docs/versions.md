@@ -1,3 +1,10 @@
+## v1.1.0
+
+- 网关管理页取消“站点管理员/普通用户”角色区分：所有已绑定用户由网关管理员统一管理，可绑定数为站点上限，每个用户可单独设置授权；点击站点名称展开全部用户。
+- 移除“Gateway 公开地址”输入框，按当前访问入口/环境变量自动识别。
+- 新用户默认授权：自动授权/手动授权/禁止访问；手动授权时新绑定用户为待授权，需网关管理员允许后才能使用。
+- 小程序公共版网关管理页同步更新。
+
 # 版本说明（MoviePilot Relay Gateway）
 
 本仓库为独立网关服务；版本号独立于 `AgentTrustRelayStd` / `AgentTrustRelay` 插件版本。
@@ -12,7 +19,7 @@
 
 ## v1.0.2（Hub 必选，管理页收口）
 
-- **Hub 是必须的中心服务**，不存在“可选 Hub”或独立模式；管理页只配置 Hub 地址/Gateway ID/Gateway Secret（保存到 DB，环境变量仅作默认值）、Gateway 公开地址与站点授权。
+- **Hub 是必须的中心服务**，不存在“可选 Hub”或独立模式；管理页只配置 Hub 地址/Gateway ID/Gateway Secret（保存到 DB，环境变量仅作默认值）、站点与用户授权（网关公开地址自动识别）。
 - 管理页移除默认小程序配置（AppID/AppSecret/模板 ID）；小程序 AppID/AppSecret/模板 ID 只在 Hub 管理页配置。
 - 网关不再读取 RELAY_WX_APPID/RELAY_WX_SECRET/RELAY_WX_TEMPLATE_ID/RELAY_WX_STATE；`.env.example` 与安装脚本只保留 Hub 配置项。
 - 小程序公共版网关管理页同步改为配置 Hub，并更新所有介绍/安装/使用/架构文档。

@@ -419,18 +419,19 @@ def config_for_appid(appid: Optional[str]) -> Tuple[Dict[str, str], Optional[sql
 
 
 def wx_authorized(openid: str, row: sqlite3.Row) -> bool:
+    """站点/用户授权：用户显式状态优先，inherit 跟随站点的新用户默认授权。"""
     if not int(row["site_enabled"] or 1):
         return False
     m = db_row("SELECT auth_status FROM memberships WHERE openid=? AND site_id=?", (openid, row["site_id"]))
     status = str(m["auth_status"] or "inherit") if m else "inherit"
-    if status == "denied":
+    if status in ("denied", "pending"):
         return False
+    if status == "approved":
+        return True
     da = str(row["default_auth"] or "pending")
     if da == "denied":
         return False
-    if da == "approved":
-        return True
-    return status == "approved"
+    return da == "approved"
 
 
 async def wx_code_to_openid(code: str, appid: Optional[str] = None, secret: Optional[str] = None) -> str:
@@ -823,8 +824,8 @@ async def site_pair_create(
     dup = db_row("SELECT site_id FROM sites WHERE lower(name)=lower(?) AND site_id<>?", (site_name, x_site_id))
     if dup:
         raise HTTPException(status_code=409, detail="站点名称已被其他站点使用，请修改站点名称")
-    if str(row["default_auth"] or "pending") != "approved":
-        raise HTTPException(status_code=403, detail="站点尚未获得授权，请联系管理员")
+    if str(row["default_auth"] or "pending") == "denied":
+        raise HTTPException(status_code=403, detail="管理员已禁止该站点访问")
     if x_site_id not in sites_ws:
         raise HTTPException(status_code=503, detail="connector offline")
     token = secrets.token_urlsafe(16)
@@ -923,8 +924,8 @@ async def pair_complete(payload: Dict[str, Any], authorization: Optional[str] = 
         m_status = str(existing_member["auth_status"] or "inherit") if existing_member else "inherit"
         if m_status == "denied":
             raise HTTPException(status_code=403, detail="该微信用户已被管理员禁止访问此站点")
-        if str(site_row["default_auth"] or "pending") != "approved" and m_status != "approved":
-            raise HTTPException(status_code=403, detail="该站点尚未获得授权，请联系管理员")
+        if str(site_row["default_auth"] or "pending") == "denied":
+            raise HTTPException(status_code=403, detail="管理员已禁止该站点访问")
         # 每站点绑定用户数上限
         if not existing_member:
             used = db.execute(
@@ -958,9 +959,10 @@ async def pair_complete(payload: Dict[str, Any], authorization: Optional[str] = 
         row = db.execute("SELECT * FROM memberships WHERE openid=? AND site_id=?", (openid, site_id)).fetchone()
         any_member = db.execute("SELECT 1 FROM memberships WHERE site_id=? LIMIT 1", (site_id,)).fetchone()
         if not row:
+            init_status = "approved" if str(site_row["default_auth"] or "pending") == "approved" else "pending"
             db.execute(
-                "INSERT INTO memberships(openid, site_id, role, created_at) VALUES(?,?,?,?)",
-                (openid, site_id, "owner" if not any_member else "member", now),
+                "INSERT INTO memberships(openid, site_id, role, auth_status, created_at) VALUES(?,?,?,?,?)",
+                (openid, site_id, "owner" if not any_member else "member", init_status, now),
             )
         if existing:
             db.execute("UPDATE devices SET pubkey=?, revoked=0 WHERE device_id=?", (device_pubkey, device_id))
@@ -1193,10 +1195,9 @@ td input,td select{width:100%;font-size:12px;padding:5px}
 <label>密码</label><input id="lp" type="password" autocomplete="current-password" style="width:100%" placeholder="密码">
 <p class="muted" id="loginMsg"></p><button id="loginBtn" style="width:100%">登录</button></div>
 <div id="app"><div style="display:flex;justify-content:space-between;align-items:center"><h1>微信互联中转 · 网关管理</h1><button class="sec" id="logout">退出</button></div>
-<div class="card"><h2>网关公开地址与站点授权</h2>
-<div class="row"><div><label>Gateway 公开地址</label><input id="s_base" placeholder="可留空，自动使用回源域名"></div>
-<div><label>新站点使用默认配置时</label><select id="s_new"><option value="pending">待授权</option><option value="approved">默认已授权</option></select></div></div>
-<p class="muted">小程序 AppID、AppSecret、订阅消息模板 ID 不在网关保存，统一在中心服务 Hub 管理。</p>
+<div class="card"><h2>站点默认设置</h2>
+<div class="row"><div><label>新接入的 NAS 站点默认授权</label><select id="s_new"><option value="pending">手动授权</option><option value="approved">自动授权</option></select></div></div>
+<p class="muted">网关地址自动使用当前访问入口，无需填写。小程序 AppID、AppSecret、订阅消息模板 ID 仍只在 Hub 管理页配置。</p>
 <div style="margin-top:10px"><button id="saveSettings">保存配置</button> <span class="muted" id="setMsg"></span></div></div>
 
 <div class="card"><h2>中心服务 Hub（必须配置）</h2>
@@ -1212,9 +1213,9 @@ td input,td select{width:100%;font-size:12px;padding:5px}
 <div><label>新密码（留空不修改，至少 8 位）</label><input id="a_new" type="password" autocomplete="new-password"></div></div>
 <div style="margin-top:10px"><button id="saveAccount">保存账号/密码</button> <span class="muted" id="accMsg"></span></div></div>
 
-<div class="card"><h2>站点授权</h2><div class="tblwrap"><table id="siteTable"><thead><tr>
-<th>站点名称</th><th>用户标识</th><th>可绑定数</th><th>授权状态</th><th>用户授权</th><th>保存</th></tr></thead><tbody></tbody></table></div>
-<p class="muted">点击站点名称展开其他已绑定用户。第一个用户为站点管理员；后续用户为普通用户，只能设置用户授权，不能修改可绑定数。</p></div>
+<div class="card"><h2>站点与用户授权</h2><div class="tblwrap"><table id="siteTable"><thead><tr>
+<th>站点名称</th><th>已绑定用户</th><th>可绑定数</th><th>新用户默认授权</th><th>保存</th></tr></thead><tbody></tbody></table></div>
+<p class="muted">网关管理员统一管理站点和用户：可绑定数是整个站点的上限；新用户默认授权决定新绑定用户是否自动可用；点击站点名称展开全部已绑定用户，可逐个设置允许/待授权/禁止。</p></div>
 
 <div class="card"><h2>最近管理操作</h2><div id="audit" class="muted"></div></div></div>
 <script>
@@ -1236,36 +1237,32 @@ document.getElementById('logout').onclick=async()=>{try{await api('/api/admin/lo
 function showApp(){document.getElementById('login').style.display='none';document.getElementById('app').style.display='block';load();}
 async function boot(){try{const d=await api('/api/admin/me');csrf=d.csrf;showApp();}catch(e){await checkStatus();}}
 async function load(){const d=await api('/api/admin/overview');SITES=d.sites||[];
- s_base.value=(d.defaults&&d.defaults.public_base_url)||'';s_new.value=(d.defaults&&d.defaults.new_site_auth)||'pending';
+ document.getElementById('s_new').value=(d.defaults&&d.defaults.new_site_auth)||'pending';
  document.getElementById('a_user').value=(d.admin&&d.admin.username)||'';
  const h=d.hub||{};document.getElementById('h_url').value=h.url||'';document.getElementById('h_gid').value=h.gateway_id||'';document.getElementById('h_secret').value='';
  document.getElementById('h_secret').placeholder=h.secret_configured?'已加密保存，留空不修改':'未配置';
- document.getElementById('s_base').placeholder=d.defaults.public_base_url_overridden?'已覆盖，清空并保存恢复默认':'留空自动使用回源域名';
  renderTable();renderAudit(d.audit||[]);}
-document.getElementById('saveSettings').onclick=async()=>{try{const body={public_base_url:val('s_base'),new_site_auth:val('s_new')};await api('/api/admin/settings',{method:'PUT',body:JSON.stringify(body)});document.getElementById('setMsg').textContent='已保存';await load();}catch(e){document.getElementById('setMsg').textContent=e.message;}};
+document.getElementById('saveSettings').onclick=async()=>{try{const body={new_site_auth:val('s_new')};await api('/api/admin/settings',{method:'PUT',body:JSON.stringify(body)});document.getElementById('setMsg').textContent='已保存';await load();}catch(e){document.getElementById('setMsg').textContent=e.message;}};
 document.getElementById('saveHub').onclick=async()=>{try{const body={hub_url:val('h_url'),hub_gateway_id:val('h_gid')};const sec=val('h_secret');if(sec)body.hub_gateway_secret=sec;await api('/api/admin/hub',{method:'PUT',body:JSON.stringify(body)});document.getElementById('hubMsg').textContent='已保存';await load();}catch(e){document.getElementById('hubMsg').textContent=e.message;}};
 document.getElementById('saveAccount').onclick=async()=>{try{const body={username:val('a_user'),current_password:document.getElementById('a_cur').value,new_password:document.getElementById('a_new').value};const d=await api('/api/admin/account',{method:'PUT',body:JSON.stringify(body)});alert(d.password_changed?'账号/密码已修改，请重新登录':'账号已修改，请重新登录');location.reload();}catch(e){document.getElementById('accMsg').textContent=e.message;}};
 function renderTable(){const tb=document.querySelector('#siteTable tbody');tb.innerHTML='';
- for(const s of SITES){const ms=s.members||[];const first=ms.length?ms[0]:{openid:'',auth_status:'inherit'};const id='m_'+s.site_id;
+ for(const s of SITES){const ms=s.members||[];const id='m_'+s.site_id;
   const tr=document.createElement('tr');
-  const label=ms.length>1?`<span class="toggle" data-tg="${esc(s.site_id)}">${EXPANDED[s.site_id]?'▾':'▸'} ${esc(s.name)}</span>`:`${esc(s.name)}`;
-  tr.innerHTML=`<td><div>${label}</div><div class="muted"><span class="pill">${s.online?'在线':'离线'}</span> ${esc(s.site_id)}</div></td>
-  <td><div>${esc(first.openid||'未绑定')}</div><div class="muted">${first.openid?'站点管理员':''}</div></td>
+  const label=ms.length?`<span class="toggle" data-tg="${esc(s.site_id)}">${EXPANDED[s.site_id]?'▾':'▸'} ${esc(s.name)}</span>`:`${esc(s.name)}`;
+  tr.innerHTML=`<td><div>${label}</div><div class="muted"><span class="pill">${s.online?'在线':'离线'}</span></div></td>
+  <td><div>${ms.length?ms.length+' 人':'未绑定'}</div><div class="muted">${ms.length?'点击站点名展开用户':''}</div></td>
   <td><input type="number" min="1" id="cnt_${id}" value="${s.max_openids}"></td>
-  <td><select id="sa_${id}"><option value="pending">待授权</option><option value="approved">已授权</option><option value="denied">已禁止</option></select></td>
-  <td>${first.openid?`<select id="ua_${id}"><option value="inherit">跟随站点</option><option value="approved">允许</option><option value="denied">禁止</option></select>`:'<span class="muted">—</span>'}</td>
+  <td><select id="sa_${id}"><option value="pending">手动授权</option><option value="approved">自动授权</option><option value="denied">禁止访问</option></select></td>
   <td><button data-save="${esc(s.site_id)}">保存</button><div class="muted" id="msg_${id}"></div></td>`;
   tb.appendChild(tr);
-  document.getElementById('sa_'+id).value=s.default_auth;
-  if(first.openid) document.getElementById('ua_'+id).value=first.auth_status||'inherit';
+  document.getElementById('sa_'+id).value=s.default_auth||'pending';
   tr.querySelector('[data-tg]')&&(tr.querySelector('[data-tg]').onclick=()=>{EXPANDED[s.site_id]=!EXPANDED[s.site_id];renderTable();});
   tr.querySelector('[data-save]').onclick=async()=>{try{
    await api('/api/admin/sites/'+encodeURIComponent(s.site_id),{method:'PUT',body:JSON.stringify({default_auth:document.getElementById('sa_'+id).value,max_openids:parseInt(document.getElementById('cnt_'+id).value||'1',10)})});
-   if(first.openid) await api('/api/admin/sites/'+encodeURIComponent(s.site_id)+'/members/'+encodeURIComponent(first.openid),{method:'PUT',body:JSON.stringify({auth_status:document.getElementById('ua_'+id).value})});
    document.getElementById('msg_'+id).textContent='已保存';await load();}catch(e){document.getElementById('msg_'+id).textContent=e.message;}};
-  if(EXPANDED[s.site_id]&&ms.length>1){ms.slice(1).forEach((m,i)=>{const cid='c_'+s.site_id+'_'+i;const cr=document.createElement('tr');cr.className='child';
-   cr.innerHTML=`<td class="site-cell">↳ 普通用户</td><td>${esc(m.openid)}</td><td><span class="muted">—（普通用户不可设置）</span></td><td><span class="muted">跟随站点</span></td>
-   <td><select id="ua_${cid}"><option value="inherit">跟随站点</option><option value="approved">允许</option><option value="denied">禁止</option></select></td>
+  if(EXPANDED[s.site_id]){ms.forEach((m,i)=>{const cid=String(s.site_id).replace(/[^a-zA-Z0-9_]/g,'_')+'_'+i;const cr=document.createElement('tr');cr.className='child';
+   cr.innerHTML=`<td class="site-cell">↳ 用户</td><td>${esc(m.openid)}</td><td><span class="muted">—</span></td>
+   <td><select id="ua_${cid}"><option value="inherit">跟随站点</option><option value="pending">待授权</option><option value="approved">允许</option><option value="denied">禁止</option></select></td>
    <td><button data-csave="${cid}">保存</button><div class="muted" id="msg_${cid}"></div></td>`;
    tb.appendChild(cr);document.getElementById('ua_'+cid).value=m.auth_status||'inherit';
    cr.querySelector('[data-csave]').onclick=async()=>{try{await api('/api/admin/sites/'+encodeURIComponent(s.site_id)+'/members/'+encodeURIComponent(m.openid),{method:'PUT',body:JSON.stringify({auth_status:document.getElementById('ua_'+cid).value})});document.getElementById('msg_'+cid).textContent='已保存';await load();}catch(e){document.getElementById('msg_'+cid).textContent=e.message;}};
@@ -1563,7 +1560,7 @@ async def admin_site_update(site_id: str, request: Request, payload: Dict[str, A
 async def admin_member_update(site_id: str, openid: str, request: Request, payload: Dict[str, Any]):
     _admin_require(request, csrf=True)
     status = str(payload.get("auth_status") or "inherit")
-    if status not in ("inherit", "approved", "denied"):
+    if status not in ("inherit", "pending", "approved", "denied"):
         raise HTTPException(status_code=400, detail="auth_status 无效")
     row = db_row("SELECT wx_name FROM memberships WHERE site_id=? AND openid=?", (site_id, openid))
     if not row:

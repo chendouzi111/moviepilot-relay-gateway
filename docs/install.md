@@ -150,7 +150,7 @@ sudo INSTALL_DIR=... CONFIG_DIR=... DATA_DIR=... SERVICE_NAME=... RUN_USER=... s
 
 1. 启动后打开 `https://relay.example.com/admin`（本地调试可直接 `http://127.0.0.1:18787/admin`，此时可在 env 设置 `RELAY_COOKIE_SECURE=0`）。
 2. 首次显示 setup：创建管理员账号密码（scrypt 哈希存 SQLite）；之后用登录页登录。
-3. 管理页只配置 **Hub 地址 / Gateway ID / Gateway Secret（必须）**、Gateway 公开地址、站点授权与成员、审计日志；不再提供任何小程序 AppID/AppSecret/模板 ID 填写项。
+3. 管理页只配置 **Hub 地址 / Gateway ID / Gateway Secret（必须）**、站点与用户授权、审计日志；不再提供任何小程序 AppID/AppSecret/模板 ID 填写项。
 4. 在插件侧（`AgentTrustRelayStd` 或 `AgentTrustRelay`）填写 `gateway_url=https://relay.example.com`（或开启互联网关版内嵌网关，不必用外部 Gateway）。
 
 ## 5. 升级
