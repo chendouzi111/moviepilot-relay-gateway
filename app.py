@@ -1386,21 +1386,38 @@ async def admin_setup(request: Request, payload: Dict[str, Any]):
     return resp
 
 
+def _client_ip(request: Request) -> str:
+    """获取真实客户端 IP：优先 Nginx X-Real-IP，其次 XFF 最后一跳（防止客户端伪造首跳绕过锁定）。"""
+    real = (request.headers.get("x-real-ip") or "").strip()
+    if real:
+        return real
+    forwarded = (request.headers.get("x-forwarded-for") or "").strip()
+    if forwarded:
+        ip = forwarded.split(",")[-1].strip()
+        if ip:
+            return ip
+    return request.client.host if request.client else "?"
+
+
 @app.post("/api/admin/login")
 async def admin_login(request: Request, payload: Dict[str, Any]):
     if not _admin_configured():
         raise HTTPException(status_code=409, detail="管理员账号尚未初始化，请先创建")
-    ip = request.client.host if request.client else "?"
+    ip = _client_ip(request)
+    now = time.time()
     cnt, until = _ADMIN_FAILS.get(ip, (0, 0.0))
-    if time.time() < until:
+    if cnt >= 5 and now < until:
         raise HTTPException(status_code=429, detail="登录失败次数过多，请稍后再试")
+    if cnt and until > 0 and now >= until:
+        _ADMIN_FAILS.pop(ip, None)
+        cnt = 0
     username = str(payload.get("username") or "").strip()
     password = str(payload.get("password") or "")
     ok_user = hmac.compare_digest(username, setting_get("admin_username", ADMIN_USERNAME))
     ok_pass = ok_user and verify_password(password, setting_get("admin_password_hash", ""))
     if not ok_pass:
         cnt += 1
-        until = time.time() + 600 if cnt >= 5 else 0.0
+        until = now + 600 if cnt >= 5 else 0.0
         _ADMIN_FAILS[ip] = (cnt, until)
         audit(ip, "admin_login_failed", {"username": username})
         raise HTTPException(status_code=401, detail="账号或密码错误")

@@ -2,6 +2,13 @@
 
 本仓库为独立网关服务；版本号独立于 `AgentTrustRelayStd` / `AgentTrustRelay` 插件版本。
 
+## v1.0.1（安全修复）
+
+- 管理页登录锁定改为按真实客户端 IP 独立计数：优先 `X-Real-IP`，其次 `X-Forwarded-For` 最后一跳，避免反向代理后所有用户共用 `127.0.0.1` 被误锁，同时防止客户端伪造 XFF 首跳绕过限流。
+- 保留登录/初始化响应中的管理 token（兼容小程序网关管理页 Bearer 调用），同时继续设置 HttpOnly Cookie。
+- Nginx 示例增加 `X-Real-IP` 透传与 HTTP→HTTPS 强制跳转；支持本地安装脚本在缺少 ensurepip 时回退系统 pip。
+- 与插件内置网关同步安全修复。
+
 ## v1.0.0（初始独立仓库版本）
 
 - 独立仓库提供完整 Relay Gateway：端到端加密盲中转、扫码配对、小程序登录换 uid、订阅消息推送、站点/成员管理、Hub 客户端、管理页（Cookie+CSRF/scrypt/IP 锁定）。
