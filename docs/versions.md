@@ -2,6 +2,10 @@
 
 本仓库为独立网关服务；版本号独立于 `AgentTrustRelayStd` / `AgentTrustRelay` 插件版本。
 
+## v1.0.4
+
+- 修复管理页保存 Hub Secret 时重复加密导致 Hub 未就绪的问题。
+
 ## v1.0.3
 
 - 修复读取 Hub Secret 时 `setting_get` 已解密又被 `dec_secret` 二次解密，导致管理页保存 Hub 后仍显示未就绪。

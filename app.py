@@ -1497,7 +1497,7 @@ async def admin_hub_update(request: Request, payload: Dict[str, Any]):
     if "hub_gateway_secret" in payload:
         secret = str(payload["hub_gateway_secret"] or "").strip()
         if secret:
-            setting_set("hub_gateway_secret_enc", enc_secret(secret), encrypted=True)
+            setting_set("hub_gateway_secret_enc", secret, encrypted=True)
     audit("admin", "update_hub_settings", {k: ("***" if "secret" in k else payload[k]) for k in payload})
     cfg = hub_config()
     return {
